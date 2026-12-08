@@ -8,6 +8,7 @@ from telegram.error import InvalidToken, NetworkError
 from telegram.ext import Application, CallbackQueryHandler, CommandHandler, MessageHandler, filters
 
 from catalog import format_game_card, load_games, search_games
+from steam_reviews import get_reviews
 
 
 SEARCH_LIMIT = 8
@@ -55,7 +56,8 @@ async def show_game(update, context):
         await query.edit_message_text("Этой игры больше нет в каталоге. Введите название заново.")
         return
 
-    await query.edit_message_text(format_game_card(game), parse_mode=ParseMode.HTML)
+    reviews = await get_reviews(game["steam_app_id"])
+    await query.edit_message_text(format_game_card(game, reviews), parse_mode=ParseMode.HTML)
 
 
 async def show_bot_name(application):

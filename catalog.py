@@ -69,9 +69,17 @@ def format_release_date(game):
     return f"Запланирована на {date_text}" if upcoming else date_text
 
 
-def format_game_card(game):
-    title = escape(game["title"])
+def format_game_card(game, reviews=None):
+    title = f"<b>{escape(game['title'])}</b>"
     genre = escape(game["genre"])
     release = format_release_date(game)
     description = escape(game["description"])
-    return f"<b>{title}</b>\nЖанр: {genre}\nДата выхода: {release}\n\n{description}"
+
+    if reviews is None:
+        title += "\nОтзывы: нет данных"
+    else:
+        positive, total = reviews
+        percent = round(positive * 100 / total)
+        title += f" · {percent}% положительных отзывов в Steam"
+
+    return f"{title}\nЖанр: {genre}\nДата выхода: {release}\n\n{description}"
