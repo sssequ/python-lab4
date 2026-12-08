@@ -18,22 +18,27 @@ def read_settings():
     return settings
 
 
-def get_show_review_count(user_id):
+def get_show_reviews(user_id):
     try:
         settings = read_settings().get(str(user_id), {})
     except (OSError, ValueError):
-        return False
+        return True
 
-    return isinstance(settings, dict) and settings.get("show_review_count") is True
+    if not isinstance(settings, dict):
+        return True
+
+    enabled = settings.get("show_reviews", settings.get("show_review_count", True))
+    return enabled if isinstance(enabled, bool) else True
 
 
 # записывает выбор пользователя через временный файл
-def save_show_review_count(user_id, enabled):
+def save_show_reviews(user_id, enabled):
     settings = read_settings()
     user_settings = settings.setdefault(str(user_id), {})
     if not isinstance(user_settings, dict):
         raise ValueError("Ожидался словарь настроек пользователя.")
-    user_settings["show_review_count"] = enabled
+    user_settings["show_reviews"] = enabled
+    user_settings.pop("show_review_count", None)
 
     temporary = SETTINGS_PATH.with_suffix(".json.tmp")
     try:

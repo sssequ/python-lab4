@@ -24,17 +24,19 @@ def load_games():
 # убирает различия в регистре, пробелах и знаках
 def normalize_title(text):
     text = text.casefold().replace("ё", "е").replace("'", "").replace("’", "")
-    return re.sub(r"[\W_]+", " ", text).strip()
+    text = re.sub(r"[\W_]+", " ", text)
+    text = re.sub(r"(\d+)", r" \1 ", text)
+    return " ".join(text.split())
 
 
-# ставит точные совпадения выше совпадений по части названия
+# ищет по словам целиком, а при их отсутствии предлагает неполные совпадения
 def search_games(catalog, text):
     query = normalize_title(text)
     if not query:
         return []
 
     exact_matches = []
-    prefix_matches = []
+    word_matches = []
     partial_matches = []
     for game_id, game in catalog.items():
         names = [game["title"], *game.get("aliases", [])]
@@ -43,12 +45,12 @@ def search_games(catalog, text):
 
         if query in names:
             exact_matches.append(match)
-        elif any(name.startswith(query) for name in names):
-            prefix_matches.append(match)
-        elif any(query in name for name in names):
+        elif any(f" {query} " in f" {name} " for name in names):
+            word_matches.append(match)
+        elif any(f" {query}" in f" {name}" for name in names):
             partial_matches.append(match)
 
-    return exact_matches + prefix_matches + partial_matches
+    return (exact_matches + word_matches) or partial_matches
 
 
 # форматирует дату, год или сообщение для ещё не вышедшей игры
@@ -69,20 +71,19 @@ def format_release_date(game):
     return f"Запланирована на {date_text}" if upcoming else date_text
 
 
-def format_game_card(game, reviews=None, show_count=False):
+def format_game_card(game, reviews=None, show_reviews=True):
     title = f"<b>{escape(game['title'])}</b>"
     genre = escape(game["genre"])
     release = format_release_date(game)
     description = escape(game["description"])
 
-    if reviews is None:
-        title += "\nОтзывы: нет данных"
-    else:
-        positive, total = reviews
-        percent = round(positive * 100 / total)
-        title += f" · {percent}% положительных отзывов в Steam"
-        if show_count:
+    if show_reviews:
+        if reviews is None:
+            title += "\nОтзывы: нет данных"
+        else:
+            positive, total = reviews
+            percent = round(positive * 100 / total)
             count = f"{total:,}".replace(",", " ")
-            title += f"\nКоличество отзывов: {count}"
+            title += f" · {percent}% положительных отзывов в Steam ({count} всего)"
 
     return f"{title}\nЖанр: {genre}\nДата выхода: {release}\n\n{description}"

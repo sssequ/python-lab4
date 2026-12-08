@@ -8,13 +8,13 @@ from telegram.error import InvalidToken, NetworkError
 from telegram.ext import Application, CallbackQueryHandler, CommandHandler, MessageHandler, filters
 
 from catalog import format_game_card, load_games, search_games
-from settings import get_show_review_count, save_show_review_count
+from settings import get_show_reviews, save_show_reviews
 from steam_reviews import get_reviews
 
 
 SEARCH_LIMIT = 8
 GAME_PREFIX = "game:"
-REVIEW_COUNT_PREFIX = "settings:reviews:"
+REVIEWS_PREFIX = "settings:reviews:"
 
 
 # отвечает на команду начала работы
@@ -59,45 +59,45 @@ async def show_game(update, context):
         await query.edit_message_text("Этой игры больше нет в каталоге. Введите название заново.")
         return
 
-    reviews = await get_reviews(game["steam_app_id"])
-    show_count = get_show_review_count(query.from_user.id)
+    show_reviews = get_show_reviews(query.from_user.id)
+    reviews = await get_reviews(game["steam_app_id"]) if show_reviews else None
     await query.edit_message_text(
-        format_game_card(game, reviews, show_count=show_count), parse_mode=ParseMode.HTML
+        format_game_card(game, reviews, show_reviews=show_reviews), parse_mode=ParseMode.HTML
     )
 
 
-def settings_message(show_count):
-    if show_count:
-        text = "Количество отзывов отображается в карточке игры."
-        button = InlineKeyboardButton("Скрыть количество", callback_data=f"{REVIEW_COUNT_PREFIX}off")
+def settings_message(show_reviews):
+    if show_reviews:
+        text = "В карточке показаны процент и количество отзывов Steam."
+        button = InlineKeyboardButton("Скрыть отзывы", callback_data=f"{REVIEWS_PREFIX}off")
     else:
-        text = "Количество отзывов скрыто. В карточке отображается процент положительных отзывов."
-        button = InlineKeyboardButton("Показать количество", callback_data=f"{REVIEW_COUNT_PREFIX}on")
+        text = "Отзывы Steam скрыты в карточке игры."
+        button = InlineKeyboardButton("Показать отзывы", callback_data=f"{REVIEWS_PREFIX}on")
     return text, InlineKeyboardMarkup([[button]])
 
 
-# показывает настройку количества отзывов для текущего пользователя
+# показывает настройку отзывов для текущего пользователя
 async def show_settings(update, _context):
     message = update.effective_message
     user = update.effective_user
     if message is None or user is None:
         return
 
-    text, keyboard = settings_message(get_show_review_count(user.id))
+    text, keyboard = settings_message(get_show_reviews(user.id))
     await message.reply_text(text, reply_markup=keyboard)
 
 
-async def change_review_count(update, _context):
+async def change_reviews(update, _context):
     query = update.callback_query
-    show_count = query.data == f"{REVIEW_COUNT_PREFIX}on"
+    show_reviews = query.data == f"{REVIEWS_PREFIX}on"
     try:
-        save_show_review_count(query.from_user.id, show_count)
+        save_show_reviews(query.from_user.id, show_reviews)
     except (OSError, ValueError):
         await query.answer("Не удалось сохранить настройку. Попробуйте позже.", show_alert=True)
         return
 
     await query.answer()
-    text, keyboard = settings_message(show_count)
+    text, keyboard = settings_message(show_reviews)
     await query.edit_message_text(text, reply_markup=keyboard)
 
 
@@ -118,7 +118,7 @@ def create_application(token, games):
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, show_search_results))
     application.add_handler(CallbackQueryHandler(show_game, pattern=f"^{GAME_PREFIX}"))
     application.add_handler(
-        CallbackQueryHandler(change_review_count, pattern=f"^{REVIEW_COUNT_PREFIX}(on|off)$")
+        CallbackQueryHandler(change_reviews, pattern=f"^{REVIEWS_PREFIX}(on|off)$")
     )
     application.add_error_handler(show_error)
     return application
