@@ -10,7 +10,7 @@ from telegram.ext import Application, CommandHandler
 async def start(update, _context):
     if update.effective_message is not None:
         await update.effective_message.reply_text(
-            "привет! я бот с каталогом компьютерных игр."
+            "Привет! Я бот с каталогом компьютерных игр."
         )
 
 
